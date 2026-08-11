@@ -1,28 +1,41 @@
+'============================================================
+' PROPOSITO:
+'   Renombra en bloque todos los archivos de una carpeta y sus
+'   subcarpetas: agrega un prefijo al nombre, o busca un texto
+'   dentro del nombre y lo reemplaza por otro.
+'
+' USO:
+'   Doble click, o: cscript CambiarCoincidenciaOprefijo.vbs
+'
+' PIDE (en orden):
+'   1) Carpeta donde buscar (recursivo, incluye subcarpetas)
+'   2) Si/No: Si = agregar prefijo, No = buscar y reemplazar
+'   3a) (si eligio Si) el prefijo a agregar
+'   3b) (si eligio No) el texto a buscar, y el texto de reemplazo
+'
+' EFECTOS EN DISCO:
+'   Renombra TODOS los archivos de la carpeta y subcarpetas.
+'   No hay confirmacion previa ni log de nombre viejo -> nuevo.
+'   Irreversible: si el texto buscado/reemplazado esta mal escrito
+'   no hay forma de deshacerlo salvo un backup externo.
+'============================================================
+
 dire        = inputbox("Digite la direccion del directorio de busqueda")
 result      = MsgBox ("Si: Para Aregar prefijo" + vbCrLf + "No: Para Modificar Coincidencia", vbYesNo, "Escoja una opcion")
-'busq        = inputbox("Digite la Coincidencia a Buscar de lo contrario dejar vacio")
-'pref        = inputbox("Digite el prefijo o reemplazo de Coincidencia")
 Set fso     = CreateObject("Scripting.FileSystemObject")
 Set IDir    = fso.getfolder(dire)
 
-
 Set objshell = createobject("wscript.shell")
-'strMyPath = objShell.SpecialFolders("MyDocuments")
-'Set Archivo = fso.CreateTextFile(strMyPath & "\MiArchivo.vbs", True)
-'Archivo.WriteLine "Set fso = CreateObject(" & """" & "Scripting.FileSystemObject" & """" & ")"
 Select Case result
-Case vbYes
-pref = inputbox("Digite el prefijo que desea Agregar")
-Case vbNo
-busq = inputbox("Digite la Coincidencia a Buscar")
-pref = inputbox("Digite el reemplazo de la Coincidencia")
+	Case vbYes
+		pref = inputbox("Digite el prefijo que desea Agregar")
+	Case vbNo
+		busq = inputbox("Digite la Coincidencia a Buscar")
+		pref = inputbox("Digite el reemplazo de la Coincidencia")
 End Select
 
 ListDirs(IDir)
-
-'Set objshell = createobject("wscript.shell")
 msgbox "Finalizado",64
-'fso.DeleteFile (strMyPath & "\MiArchivo.vbs")
 
 Function ListDirs(IFol)
 	sum = ""
@@ -30,22 +43,16 @@ Function ListDirs(IFol)
 	For Each fichero IN directorio.Files
 		Set file = fso.GetFile(fichero)
 		Select Case result
-		Case vbYes
-		b = pref & fichero.Name
-		Case vbNo
-		b = replace(fichero.Name, busq, pref)
+			Case vbYes
+				b = pref & fichero.Name
+			Case vbNo
+				b = replace(fichero.Name, busq, pref)
 		End Select
-		'msgbox("fso.moveFile  " & """" & directorio & "\" & fichero.Name & """" & "," & """" &  directorio & "\" & b & """" & vbCrLf)
-		'fso.moveFile directorio & "\" & fichero.Name,   directorio & "\" & b
-		'Archivo.WriteLine ("fso.moveFile  " & """" & directorio & "\" & fichero.Name & """" & "," & """" &  directorio & "\" & b & """" & vbCrLf)
 		sum = sum + "fso.moveFile  " & """" & directorio & "\" & fichero.Name & """" & "," & """" &  directorio & "\" & b & """" & vbCrLf
 	Next
-	'Archivo.Close 
-	'objShell.run(strMyPath & "\MiArchivo.vbs")
 	Execute sum
 
 	Set SubsIFol = IFol.subfolders
-	'On error resume next
 	For each SF in SubsIFol
 		ListDirs(SF)
 	Next
