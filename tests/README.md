@@ -1,72 +1,72 @@
 # Tests
 
-VBScript no tiene un framework de unit tests. Esta carpeta implementa el enfoque
-que mejor funciona para este tipo de scripts: **golden-master / characterization
-testing** con `cscript` + PowerShell como corredor.
+VBScript has no unit test framework. This folder implements the approach
+that works best for this kind of script: **golden-master / characterization
+testing** with `cscript` + PowerShell as the runner.
 
-## Como correrlo
+## How to run it
 
 ```powershell
 powershell -File tests\run-tests.ps1
 ```
 
-Termina con exit code `0` si todo pasa, `1` si algo falla. No modifica nada dentro
-del repo: los fixtures se crean en una carpeta temporal (`$env:TEMP`) que se borra
-al final.
+It ends with exit code `0` if everything passes, `1` if anything fails. It does not modify anything inside
+the repo: the fixtures are created in a temporary folder (`$env:TEMP`) that is deleted
+at the end.
 
-## Estructura
+## Structure
 
 ```
 tests/
-  run-tests.ps1          corredor: arma fixtures, llama a cada test, resume resultados
-  predicate_test.vbs      test autocontenido (no depende de ningun script real)
-  mirrors/                 copias de logica de un script real que no se puede
-                           probar llamando al script directamente (ver mas abajo
-                           el motivo puntual de cada una)
+  run-tests.ps1          runner: builds fixtures, calls each test, summarizes results
+  predicate_test.vbs      self-contained test (does not depend on any real script)
+  mirrors/                 copies of the logic of a real script that cannot be
+                           tested by calling the script directly (see below
+                           for the specific reason for each one)
     video_fallback_test.vbs
     wait_rename_test.vbs
 ```
 
-## Que prueba cada test
+## What each test checks
 
-| Test | Que valida | Como |
+| Test | What it validates | How |
 |---|---|---|
-| Predicado de exclusion | `ChangeExt.vbs`, `CopyScanFiles.vbs` y `CSFAviJpg.vbs` no procesan archivos dentro de `C:\Windows` (y `CSFAviJpg.vbs` tampoco dentro de `Program Files`) | Tabla de rutas de prueba contra la logica real, con resultado esperado explicito |
-| `ChangeExt.vbs` - filtra por extension | Solo se renombran los archivos cuya extension coincide con la pedida; el resto de la carpeta queda intacto | Fixture con `.jpg/.JPG/.txt/.md/.csv` mezclados, corriendo `ChangeExt.vbs` real (modo no interactivo, ver mas abajo) |
-| `ChangeExt.vbs` - caso tipico | Cuando la carpeta ya tiene solo archivos con la extension pedida, el resultado no cambia | Fixture solo con `.jpg`, corriendo `ChangeExt.vbs` real |
-| `InventarioPC.vbs` - fallback de video | Si la consulta WMI primaria no devuelve nada, se usa `Win32_VideoController` como respaldo | Fuerza el escenario "vacio" y verifica que el fallback complete el dato |
-| `RenamerDinamico.vbs` - rename sincronico | El primer `WshShell.Run` espera a que el rename termine antes de seguir (ya no hay condicion de carrera) | Corre el `Run` real contra un archivo de prueba y confirma que el resultado existe antes de continuar |
-| `CambiarIcono.vbs` - comando sin pipe | El comando generado encadena `label` y `attrib` con `&`, no con `\|` | Chequeo de texto sobre el archivo real |
+| Exclusion predicate | `ChangeExt.vbs`, `CopyScanFiles.vbs` and `CSFAviJpg.vbs` do not process files inside `C:\Windows` (and `CSFAviJpg.vbs` neither inside `Program Files`) | Table of test paths against the real logic, with an explicit expected result |
+| `ChangeExt.vbs` - filters by extension | Only the files whose extension matches the requested one are renamed; the rest of the folder stays intact | Fixture with mixed `.jpg/.JPG/.txt/.md/.csv`, running the real `ChangeExt.vbs` (non-interactive mode, see below) |
+| `ChangeExt.vbs` - typical case | When the folder already has only files with the requested extension, the result does not change | Fixture with only `.jpg`, running the real `ChangeExt.vbs` |
+| `InventarioPC.vbs` - video fallback | If the primary WMI query returns nothing, `Win32_VideoController` is used as a fallback | Forces the "empty" scenario and verifies that the fallback fills in the data |
+| `RenamerDinamico.vbs` - synchronous rename | The first `WshShell.Run` waits for the rename to finish before continuing (there is no longer a race condition) | Runs the real `Run` against a test file and confirms the result exists before continuing |
+| `CambiarIcono.vbs` - command without pipe | The generated command chains `label` and `attrib` with `&`, not with `\|` | Text check on the real file |
 
-## Por que "golden-master" y no unit tests clasicos
+## Why "golden-master" and not classic unit tests
 
-Estos scripts son interactivos (`InputBox`/`MsgBox`) y operan sobre el sistema de
-archivos real (renombran, copian, borran). No hay forma limpia de mockear eso en
-VBScript. La alternativa que usamos:
+These scripts are interactive (`InputBox`/`MsgBox`) and operate on the real file
+system (they rename, copy, delete). There is no clean way to mock that in
+VBScript. The alternative we use:
 
-1. **Antes de tocar un script**, se extrae la version previa desde git
-   (`git show HEAD:archivo.vbs`) — es la unica forma de tener un "antes" confiable,
-   asi que conviene hacerlo *antes* de editar, no despues.
-2. Se arma un fixture (carpeta de prueba aislada, con archivos de ejemplo
-   representativos del caso real).
-3. Se corre la version vieja contra una copia del fixture y la nueva contra otra
-   copia identica.
-4. Se compara el resultado contra lo **esperado explicitamente** (no solo
-   viejo-vs-nuevo): un diff ciego solo te dice que algo cambio, no si el cambio es
-   correcto. Ya nos paso una vez en este repo: la primera version de la tabla de
-   expectativas del predicado de exclusion daba "FAIL" porque asumia que
-   `ChangeExt.vbs` y `CopyScanFiles.vbs` debian excluir tambien `Program Files`,
-   cuando en realidad esos dos scripts nunca protegieron esa carpeta (solo
-   `CSFAviJpg.vbs` lo hace). El test detecto el error en mi supuesto, no en el
-   codigo.
+1. **Before touching a script**, the previous version is extracted from git
+   (`git show HEAD:file.vbs`) — it is the only way to have a reliable "before",
+   so it should be done *before* editing, not after.
+2. A fixture is built (isolated test folder, with example files
+   representative of the real case).
+3. The old version is run against a copy of the fixture and the new one against another
+   identical copy.
+4. The result is compared against what is **explicitly expected** (not just
+   old-vs-new): a blind diff only tells you that something changed, not whether the change is
+   correct. This already happened once in this repo: the first version of the expectations table
+   for the exclusion predicate gave "FAIL" because it assumed that
+   `ChangeExt.vbs` and `CopyScanFiles.vbs` should also exclude `Program Files`,
+   when in fact those two scripts never protected that folder (only
+   `CSFAviJpg.vbs` does). The test caught the error in my assumption, not in the
+   code.
 
-## Modo no interactivo: probar el script real en vez de un espejo
+## Non-interactive mode: testing the real script instead of a mirror
 
-`ChangeExt.vbs`, `CopyScanFiles.vbs` y `CSFAviJpg.vbs` piden sus parametros con
-`InputBox`, que abre un dialogo modal y no se puede automatizar de forma
-confiable sin recurrir a `SendKeys` (justamente la tecnica fragil que se evito en
-`RenamerDinamico.vbs`). La solucion, aplicada por ahora solo en `ChangeExt.vbs`:
-agregarle un atajo no interactivo al script real.
+`ChangeExt.vbs`, `CopyScanFiles.vbs` and `CSFAviJpg.vbs` ask for their parameters with
+`InputBox`, which opens a modal dialog and cannot be automated
+reliably without resorting to `SendKeys` (precisely the fragile technique that was avoided in
+`RenamerDinamico.vbs`). The solution, applied so far only in `ChangeExt.vbs`:
+add a non-interactive shortcut to the real script.
 
 ```vbscript
 If WScript.Arguments.Count >= 3 Then
@@ -78,53 +78,52 @@ Else
 End If
 ```
 
-Es 100% compatible hacia atras (sin argumentos, se comporta exactamente igual
-que antes) y permite que el test llame directamente a `ChangeExt.vbs`, sin
-copia intermedia que mantener sincronizada. Por eso ya no existe
-`ChangeExt_regression.vbs`.
+It is 100% backward compatible (without arguments, it behaves exactly as
+before) and lets the test call `ChangeExt.vbs` directly, with no
+intermediate copy to keep in sync. That is why `ChangeExt_regression.vbs` no longer exists.
 
-`CopyScanFiles.vbs` y `CSFAviJpg.vbs` todavia no tienen este atajo — solo estan
-cubiertos por el test del predicado de exclusion (que revisa la logica
-booleana, no el copiado de archivos completo). Si se los toca seguido, vale la
-pena aplicarles el mismo patron.
+`CopyScanFiles.vbs` and `CSFAviJpg.vbs` do not have this shortcut yet — they are only
+covered by the exclusion predicate test (which checks the boolean
+logic, not the full file copying). If they are touched often, it is
+worth applying the same pattern to them.
 
-## Por que `video_fallback_test.vbs` y `wait_rename_test.vbs` siguen siendo espejos
+## Why `video_fallback_test.vbs` and `wait_rename_test.vbs` are still mirrors
 
-Estos dos casos no se resuelven con el atajo de `WScript.Arguments`, por
-razones distintas en cada uno:
+These two cases are not solved with the `WScript.Arguments` shortcut, for
+different reasons in each one:
 
-- **`InventarioPC.vbs`**: `videoInfo()` no tiene ningun `InputBox` — el
-  problema no es la interactividad, es que la consulta WMI primaria
-  (`Win32_DisplayConfiguration`) devuelve datos en la mayoria de las maquinas
-  (incluida la que se uso para probar esto), asi que no hay forma de disparar
-  la rama del fallback (`Win32_VideoController`) corriendo el script real sin
-  control sobre lo que devuelve WMI. `video_fallback_test.vbs` aisla esa rama
-  y fuerza el escenario "la consulta primaria no devolvio nada".
-- **`RenamerDinamico.vbs`**: aun agregandole un atajo para los 4 `InputBox`,
-  el script real sigue directo hacia el bloque de Notepad + `SendKeys` (que no
-  esta condicionado a como se obtuvieron los datos), y eso no es seguro para
-  correr en automatico dentro de un test: abre una ventana real y manda teclas
-  a ciegas. `wait_rename_test.vbs` prueba en aislamiento solo la linea que se
-  corrigio (el `Run` con `wait=True`), sin llegar a esa parte.
+- **`InventarioPC.vbs`**: `videoInfo()` has no `InputBox` at all — the
+  problem is not interactivity, it is that the primary WMI query
+  (`Win32_DisplayConfiguration`) returns data on most machines
+  (including the one used to test this), so there is no way to trigger
+  the fallback branch (`Win32_VideoController`) by running the real script without
+  control over what WMI returns. `video_fallback_test.vbs` isolates that branch
+  and forces the "the primary query returned nothing" scenario.
+- **`RenamerDinamico.vbs`**: even adding a shortcut for the 4 `InputBox` calls,
+  the real script goes straight on to the Notepad + `SendKeys` block (which is
+  not conditioned on how the data was obtained), and that is not safe to
+  run automatically inside a test: it opens a real window and sends keys
+  blindly. `wait_rename_test.vbs` tests in isolation only the line that was
+  fixed (the `Run` with `wait=True`), without reaching that part.
 
-**Costo de estos dos espejos**: si se modifica `videoInfo()` en
-`InventarioPC.vbs` o la linea del `Run` en `RenamerDinamico.vbs`, hay que
-actualizar el espejo correspondiente a mano, o el test queda validando codigo
-viejo sin avisar.
+**Cost of these two mirrors**: if `videoInfo()` is modified in
+`InventarioPC.vbs` or the `Run` line in `RenamerDinamico.vbs`, the
+corresponding mirror has to be updated by hand, or the test ends up validating old code
+without warning.
 
-## Agregar un test para un cambio nuevo
+## Adding a test for a new change
 
-1. Extraer el "antes" con `git show HEAD:archivo.vbs > /tmp/antes.vbs` **antes**
-   de editar (o desde el commit correspondiente si ya se edito).
-2. Escribir un fixture minimo que dispare especificamente el caso que se esta
-   arreglando (no hace falta cubrir todo el script, solo la parte que cambia).
-3. Si el script es interactivo, evaluar primero si conviene agregarle un atajo
-   de `WScript.Arguments` (como en `ChangeExt.vbs`) para probar el archivo
-   real. Si el script tiene efectos posteriores que no son seguros de
-   automatizar (ventanas, `SendKeys`, dependencias externas no controlables
-   como WMI), aislar solo la parte relevante en un espejo dentro de
+1. Extract the "before" with `git show HEAD:file.vbs > /tmp/before.vbs` **before**
+   editing (or from the corresponding commit if it was already edited).
+2. Write a minimal fixture that specifically triggers the case being
+   fixed (there is no need to cover the whole script, only the part that changes).
+3. If the script is interactive, first evaluate whether it is worth adding a
+   `WScript.Arguments` shortcut (as in `ChangeExt.vbs`) to test the real
+   file. If the script has later effects that are not safe to
+   automate (windows, `SendKeys`, uncontrollable external dependencies
+   such as WMI), isolate only the relevant part in a mirror inside
    `tests/mirrors/`.
-4. Correr el fixture contra el "antes" y contra el "despues", y escribir el
-   resultado esperado de forma explicita — no asumir que "distinto a lo viejo"
-   ya significa "correcto".
-5. Agregar el test a `run-tests.ps1` siguiendo el patron de los que ya estan.
+4. Run the fixture against the "before" and against the "after", and write the
+   expected result explicitly — do not assume that "different from the old one"
+   already means "correct".
+5. Add the test to `run-tests.ps1` following the pattern of the ones already there.

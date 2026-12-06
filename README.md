@@ -1,47 +1,47 @@
 # Tools-vbscript
 
-Colección personal de utilidades en VBScript para Windows: renombrado masivo de
-archivos, copia/escaneo diferencial por extensión, inventario de hardware por
-WMI, y personalización de unidades (ícono + etiqueta de volumen). Todos los
-scripts son de la época de aprendizaje con CMD/VBS, desde 2012 hasta la fecha.
+Personal collection of VBScript utilities for Windows: bulk file renaming,
+differential copy/scan by extension, hardware inventory through WMI, and drive
+customization (icon + volume label). All the scripts date from the period of
+learning CMD/VBS, from 2012 to date.
 
-## Requisitos
+## Requirements
 
-- Windows con Windows Script Host (viene instalado por defecto).
-- Se corren con doble click (usa `wscript.exe`, con ventanas de dialogo), o
-  desde una consola con `cscript nombre.vbs` (igual de interactivo, pero con
-  salida en la misma consola en vez de ventanas separadas).
+- Windows with Windows Script Host (installed by default).
+- Run them by double-clicking (uses `wscript.exe`, with dialog windows), or
+  from a console with `cscript name.vbs` (just as interactive, but with
+  output in the same console instead of separate windows).
 
 ## Scripts
 
-Cada script tiene, al principio del archivo, un encabezado con el detalle
-completo: qué pide, en qué orden, y qué efectos tiene en disco. Acá va solo un
-índice de una línea por script — para el detalle, abrir el archivo.
+Each script has, at the top of the file, a header with the full detail:
+what it asks for, in what order, and what effects it has on disk. Here is just
+a one-line index per script — for the detail, open the file.
 
-| Script | Que hace |
+| Script | What it does |
 |---|---|
-| `CambiarCoincidenciaOprefijo.vbs` | Renombra en bloque los archivos de una carpeta y sus subcarpetas: agrega un prefijo, o busca y reemplaza texto en el nombre. |
-| `CambiarIcono.vbs` | Prepara un `autorun.inf` con icono rotativo y etiqueta de volumen para la unidad actual (pensado para USB). |
-| `ChangeExt.vbs` | Cambia la extension de los archivos que coincidan con una extension dada, recursivamente. |
-| `CopyScanFiles.vbs` | Escanea o hace copia diferencial de archivos por extension, en una carpeta o en todo el sistema. |
-| `CSFAviJpg.vbs` | Variante de `CopyScanFiles.vbs` sin preguntas: siempre copia `.mp4`/`.jpg` de todas las unidades. |
-| `InventarioPC.vbs` | Junta datos de hardware/software del equipo por WMI, los muestra y los guarda en `Info<Equipo>.xls` (texto separado por tabs). |
-| `RenamerList/CutNum.vbs` | Prepara `Lista.inf` a partir de `Lista2.inf`, recortando caracteres del principio de cada linea. |
-| `RenamerList/RenamerDinamico.vbs` | Genera un `.bat` (`ExeRen.bat`) de rename en bloque a partir de `Lista.inf`, para archivos ya renombrados a un nombre base comun en el Explorador. |
+| `CambiarCoincidenciaOprefijo.vbs` | Renames in bulk the files of a folder and its subfolders: adds a prefix, or searches and replaces text in the name. |
+| `CambiarIcono.vbs` | Prepares an `autorun.inf` with a rotating icon and volume label for the current drive (meant for USB). |
+| `ChangeExt.vbs` | Changes the extension of the files matching a given extension, recursively. |
+| `CopyScanFiles.vbs` | Scans or makes a differential copy of files by extension, in one folder or across the whole system. |
+| `CSFAviJpg.vbs` | Variant of `CopyScanFiles.vbs` with no questions: always copies `.mp4`/`.jpg` from all drives. |
+| `InventarioPC.vbs` | Gathers the machine's hardware/software data through WMI, shows it and saves it to `Info<Machine>.xls` (tab-separated text). |
+| `RenamerList/CutNum.vbs` | Prepares `Lista.inf` from `Lista2.inf`, trimming characters from the start of each line. |
+| `RenamerList/RenamerDinamico.vbs` | Generates a bulk-rename `.bat` (`ExeRen.bat`) from `Lista.inf`, for files already renamed to a common base name in Explorer. |
 
-`Iconos/` tiene los `.ico` y el `Contador.txt` (turno del icono rotativo) que usa `CambiarIcono.vbs`.
+`Iconos/` has the `.ico` files and `Contador.txt` (turn of the rotating icon) used by `CambiarIcono.vbs`.
 
-## Antes de usar cualquiera de estos
+## Before using any of these
 
-La mayoria hace operaciones **irreversibles** sobre archivos (renombrar, mover,
-sobrescribir) y no piden confirmacion con vista previa. Probarlos primero
-sobre una copia de los archivos, no sobre el original.
+Most of them do **irreversible** operations on files (rename, move,
+overwrite) and do not ask for confirmation with a preview. Try them first
+on a copy of the files, not on the original.
 
 ## Tests
 
-Hay una suite de pruebas de regresion en `tests/` (no hay framework de tests
-para VBScript, asi que se arma con `cscript` + PowerShell). Ver
-[`tests/README.md`](tests/README.md) para como correrla y como funciona.
+There is a regression test suite in `tests/` (there is no test framework
+for VBScript, so it is built with `cscript` + PowerShell). See
+[`tests/README.md`](tests/README.md) for how to run it and how it works.
 
 ```powershell
 powershell -File tests\run-tests.ps1
